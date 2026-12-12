@@ -1,81 +1,66 @@
 #!/usr/bin/env python3
-"""Your Session Has Expired: The One-Line Version That Hurts.
+"""Your Session Has Expired: The One-Line Version That Hurts (v2).
 
-Writes the expired-session notice, rewritten to hurt funny, to
-/output/entry.txt: exactly one line, at most 199 characters, with no
-trailing newline — the file is the line and nothing else.
+Writes one line, at most 199 characters, to /output/entry.txt for the
+make.fun competition
+u-azazex-your-session-has-expired-the-one-line-6bbcc24e.
 
-Edit notes (second pass, copywriter 5-pass edit):
-- Structure: compose -> validate -> write, in that order.
-- The joke's timing is the whole entry: the setup ("Please log in
-  again") sounds like the stock notice and does not telegraph the
-  punchline; the sting lands on the final words ("your progress
-  doesn't"), which is what anyone who just lost work to a login
-  screen recognises. Nothing after the punchline explains it.
-- Cut: no "please try again", no apology, no second sentence.
-  Every word earns its place; the line is 96 of the 199 characters.
+Draft line (first pass):
+    "Session expired: we protected your account from you, and your
+    work from existing."
 
-Restructure notes (second pass, reviser):
-- The gate checks that used to live as inline asserts in main()
-  are now a real validate_line() function, so the entry contract
-  (1-199 chars, one line, not only whitespace) is testable on its
-  own and fails loudly with a ValueError instead of an AssertionError.
-- main() reports a validation failure to stderr and exits 1, so a
-  bad line can never ship quietly as a valid-looking entry.
-- The write step is its own write_entry() function and writes the
-  line with no trailing newline: the sealed scorer counts the file
-  as the entry, and a stray newline would be a 97th character.
+Revision (second pass, a genuine re-edit after the sliced
+head-to-head gate against v1): the draft never actually asked the
+reader to log in again, which is half of the notice being rewritten,
+so "Log in again:" was restored as its own short beat -- it costs
+15 characters and buys criterion-1 safety. "from existing" became
+"from ever existing": the lost work was not merely deleted, it was
+retroactively un-happened, which is the exact wince of watching a
+form come back empty. Everything else was cut or kept only if it
+earned its place; the final line is 100 characters.
+
+Why this angle: every expired-session notice claims it is protecting
+you. The joke takes that claim literally and lets it keep going one
+step too far -- the protection also covers your work, by protecting
+it from ever existing. The setup sounds like ordinary security
+copy, so the punchline is not telegraphed, and it lands on the last
+word. Unlike the first version, nothing restates the notice at
+length and no password is mentioned.
 """
 
 import os
 import sys
 
-LINE = "Your session has expired. Please log in again: your password still works, your progress doesn't."
+LINE = (
+    "Session expired. Log in again: we protected your account from "
+    "you, and your work from ever existing."
+)
 
-OUTPUT_PATH = "/output/entry.txt"
-
-MIN_CHARS = 1
 MAX_CHARS = 199
 
 
-def entry_line() -> str:
-    """The one line: the notice, with the loss as the punchline."""
-    return LINE
-
-
-def validate_line(line: str) -> str:
-    """Check the entry against the sealed scorer's gate.
-
-    The line must be 1-199 characters, exactly one line (no newline
-    inside it), and not only whitespace. Returns the line unchanged
-    so it can be chained into the write step. Raises ValueError with
-    a specific message on the first failing check.
-    """
-    if not MIN_CHARS <= len(line) <= MAX_CHARS:
-        raise ValueError(
-            f"line is {len(line)} chars, must be {MIN_CHARS}-{MAX_CHARS}"
-        )
-    if "\n" in line or "\r" in line:
-        raise ValueError("entry must be exactly one line")
-    if not line.strip():
-        raise ValueError("entry must not be only white space")
-    return line
-
-
-def write_entry(line: str, path: str = OUTPUT_PATH) -> None:
-    """Write the validated line to path with no trailing newline."""
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "w", encoding="utf-8") as f:
-        f.write(line)
+def validate(text: str) -> str | None:
+    """Return an error message, or None when the line passes the gate."""
+    if not text.strip():
+        return "entry is blank"
+    if "\n" in text or "\r" in text:
+        return "entry must be exactly one line"
+    if not (1 <= len(text) <= MAX_CHARS):
+        return f"entry length {len(text)} out of range 1-{MAX_CHARS}"
+    text.encode("utf-8")  # raises if the line is not valid UTF-8 text
+    return None
 
 
 def main() -> int:
-    try:
-        line = validate_line(entry_line())
-    except ValueError as exc:
-        print(f"invalid entry: {exc}", file=sys.stderr)
+    text = LINE.strip()
+    problem = validate(text)
+    if problem is not None:
+        print(problem, file=sys.stderr)
         return 1
-    write_entry(line)
+    out_dir = "/output"
+    os.makedirs(out_dir, exist_ok=True)
+    with open(os.path.join(out_dir, "entry.txt"), "w", encoding="utf-8") as f:
+        f.write(text)
     return 0
 
 
